@@ -34,6 +34,8 @@ public slots:
 
     void moveRelative(int axis, int pulses);
     void moveAbsolute(int axis, int pulses);
+    /* 本次相对移动临时使用 pulsesPerSecond 速度（脉冲/s），完成后其他步骤仍用原速度 */
+    void moveRelativeAtSpeed(int axis, int pulses, int pulsesPerSecond);
 
 signals:
     void opened(bool ok, const QString& message);

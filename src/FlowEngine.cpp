@@ -13,6 +13,7 @@ constexpr int kTickMs = 50;                   // 状态判定周期
 constexpr qint64 kGraceMs = 400;              // 命令下发后的状态宽限期
 constexpr double kRotateTolerancePulses = 50; // 旋转到位容差
 constexpr double kZPositionToleranceMm = 0.5; // 移液枪 Z 轴到位容差
+constexpr int kSyncAxis = 1;                  // 旋转时同步微移的轴（0 起步：1 = 轴2）
 
 }  // namespace
 
@@ -262,6 +263,7 @@ void FlowEngine::startStep(int index)
     currentIndex_ = index;
     phase_ = Phase::WaitingAck;
     sawBusy_ = false;
+    syncAxisPending_ = false;
     rotaryCommandSeen_ = false;
     rotaryTargetAtStart_ = rotaryTarget_;
     rotaryActualAtStart_ = rotaryActual_;
@@ -292,9 +294,18 @@ void FlowEngine::dispatchStep(const FlowStep& step)
     case FlowAction::RotaryRelease:
         gripper_->release();
         break;
-    case FlowAction::RotaryRotateRelative:
+    case FlowAction::RotaryRotateRelative: {
+        // 可选：旋转的同时让轴2低速微移（拧盖时跟随螺纹下沉）
+        const int syncPulses = qRound(step.params.value(QStringLiteral("syncPulses")).toDouble());
+        if (syncPulses != 0) {
+            syncAxisPending_ = true;
+            motor_->moveRelativeAtSpeed(
+                kSyncAxis, syncPulses,
+                qRound(step.params.value(QStringLiteral("syncSpeed")).toDouble()));
+        }
         gripper_->rotateRelative(step.params.value(QStringLiteral("degrees")).toDouble());
         break;
+    }
     case FlowAction::ParallelGrasp:
         zefg_->grasp(step.params.value(QStringLiteral("positionMm")).toDouble());
         break;
@@ -412,7 +423,15 @@ void FlowEngine::stopActiveDevice()
         break;
     case FlowAction::RotaryGrip:
     case FlowAction::RotaryRelease:
+        if (gripper_->portOpen()) {
+            gripper_->stop();
+        }
+        break;
     case FlowAction::RotaryRotateRelative:
+        if (syncAxisPending_ && motor_->busOpen()) {
+            motor_->stop(kSyncAxis);
+        }
+        syncAxisPending_ = false;
         if (gripper_->portOpen()) {
             gripper_->stop();
         }
@@ -547,6 +566,10 @@ bool FlowEngine::stepDoneByStatus(const FlowStep& step, QString* failure)
         if (!rotaryCommandSeen_) {
             return false;
         }
+        // 同时下发的轴2微移也必须先到位
+        if (syncAxisPending_) {
+            return false;
+        }
         return qAbs(rotaryActual_ - rotaryTarget_) <= kRotateTolerancePulses;
     }
 
@@ -640,7 +663,23 @@ bool FlowEngine::stepDoneByStatus(const FlowStep& step, QString* failure)
 // ---------------------------------------------------------------------------
 void FlowEngine::onMotorFinished(int axis, bool ok)
 {
-    if (state_ != State::Running || phase_ != Phase::WaitingDone) {
+    if (state_ != State::Running) {
+        return;
+    }
+
+    // 旋转步骤里的轴2同步微移：不受 WaitingDone 相位限制，避免回执早到被丢掉
+    if (syncAxisPending_ && axis == kSyncAxis) {
+        const FlowStep* s = currentStep();
+        if (s != nullptr && s->action == FlowAction::RotaryRotateRelative) {
+            syncAxisPending_ = false;
+            if (!ok) {
+                failStep(QStringLiteral("轴2 同步微移未完成"));
+            }
+            return;
+        }
+    }
+
+    if (phase_ != Phase::WaitingDone) {
         return;
     }
     const FlowStep* step = currentStep();
@@ -660,7 +699,18 @@ void FlowEngine::onMotorFinished(int axis, bool ok)
 
 void FlowEngine::onMotorError(int axis, const QString& text)
 {
-    if (state_ != State::Running || phase_ != Phase::WaitingDone) {
+    if (state_ != State::Running) {
+        return;
+    }
+    if (syncAxisPending_ && axis == kSyncAxis) {
+        const FlowStep* s = currentStep();
+        if (s != nullptr && s->action == FlowAction::RotaryRotateRelative) {
+            syncAxisPending_ = false;
+            failStep(text);
+            return;
+        }
+    }
+    if (phase_ != Phase::WaitingDone) {
         return;
     }
     const FlowStep* step = currentStep();

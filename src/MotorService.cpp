@@ -101,6 +101,16 @@ void MotorService::moveRelative(int axis, int pulses)
                               Q_ARG(int, axis), Q_ARG(int, pulses));
 }
 
+void MotorService::moveRelativeAtSpeed(int axis, int pulses, int pulsesPerSecond)
+{
+    if (worker_.isNull()) {
+        return;
+    }
+    QMetaObject::invokeMethod(worker_.data(), "moveRelativePulsesAtSpeed", Qt::QueuedConnection,
+                              Q_ARG(int, axis), Q_ARG(int, pulses),
+                              Q_ARG(int, pulsesPerSecond));
+}
+
 void MotorService::moveAbsolute(int axis, int pulses)
 {
     if (worker_.isNull()) {

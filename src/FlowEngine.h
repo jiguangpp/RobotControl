@@ -118,6 +118,7 @@ private:
     bool singleStep_ = false;
     bool pauseRequested_ = false;
     bool sawBusy_ = false;
+    bool syncAxisPending_ = false;  // 旋转步骤里同时下发的轴2微移是否还没到位
 
     QTimer tickTimer_;
     QElapsedTimer stepElapsed_;

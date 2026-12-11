@@ -69,6 +69,10 @@ const QVector<FlowActionSpec>& FlowProgram::actionSpecs()
         rotaryRotate.params = {
             FlowParamSpec{QStringLiteral("degrees"), QStringLiteral("角度"),
                           QStringLiteral("°"), -36000, 36000, 90, 1, 540},
+            FlowParamSpec{QStringLiteral("syncPulses"), QStringLiteral("轴2同步位移"),
+                          QStringLiteral("脉冲"), -100000, 100000, 50, 0, 0.0},
+            FlowParamSpec{QStringLiteral("syncSpeed"), QStringLiteral("轴2同步速度"),
+                          QStringLiteral("脉冲/秒"), 1, 60000, 50, 0, 200.0},
         };
         list.append(rotaryRotate);
 
@@ -253,8 +257,10 @@ FlowProgram FlowProgram::defaultProgram()
     add(FlowAction::MotorMoveAbsolute, motorStep(2, 55000), QStringLiteral("轴2到取料位"));
 
     add(FlowAction::RotaryRotateRelative,
-        QVariantMap{{QStringLiteral("degrees"), -540.0}},
-        QStringLiteral("反向旋转540度"));
+        QVariantMap{{QStringLiteral("degrees"), -540.0},
+                    {QStringLiteral("syncPulses"), 300},
+                    {QStringLiteral("syncSpeed"), 200}},
+        QStringLiteral("反向旋转540度（轴2低速跟随拧盖）"));
     add(FlowAction::RotaryRelease, QVariantMap(), QStringLiteral("旋转夹爪释放"));
 
     add(FlowAction::MotorMoveAbsolute, motorStep(2, 0), QStringLiteral("轴2回0"));
@@ -277,9 +283,17 @@ QString FlowStep::paramSummary() const
     case FlowAction::RotaryRelease:
     case FlowAction::ParallelRelease:
         return QString();
-    case FlowAction::RotaryRotateRelative:
-        return QStringLiteral("%1°")
-            .arg(params.value(QStringLiteral("degrees")).toDouble(), 0, 'f', 1);
+    case FlowAction::RotaryRotateRelative: {
+        QString text = QStringLiteral("%1°")
+                           .arg(params.value(QStringLiteral("degrees")).toDouble(), 0, 'f', 1);
+        const double syncPulses = params.value(QStringLiteral("syncPulses")).toDouble();
+        if (qAbs(syncPulses) > 1e-9) {
+            text += QStringLiteral("，轴2同步 %1 脉冲 @ %2 脉冲/秒")
+                        .arg(qRound64(syncPulses))
+                        .arg(qRound64(params.value(QStringLiteral("syncSpeed")).toDouble()));
+        }
+        return text;
+    }
     case FlowAction::ParallelGrasp:
         return QStringLiteral("夹取到 %1 mm")
             .arg(params.value(QStringLiteral("positionMm")).toDouble(), 0, 'f', 2);

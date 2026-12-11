@@ -92,7 +92,9 @@ public:
     void requestDisable(int axis = 0);
     void requestFaultReset(int axis = 0);
 
-    bool startMove(int axis, std::int32_t pulses, bool relative = false);
+    /* velocity > 0 时本次运动临时使用该轮廓速度（脉冲/s），0 表示用配置值 */
+    bool startMove(int axis, std::int32_t pulses, bool relative = false,
+                   std::uint32_t velocity = 0);
     bool startMoveMm(int axis, double mm, bool relative = false);
     void requestStop(int axis = 0);
     void clearMotion(int axis = 0);
@@ -151,7 +153,7 @@ private:
     void refresh(int axis);
     void writeCw(int axis, std::uint16_t value);
     bool writeTarget(int axis, std::int32_t pulses);
-    void applyParams(int axis);
+    void applyParams(int axis, std::uint32_t velocityOverride = 0);
     void clearAlarm(int axis);
     bool requestState(std::uint16_t state, int timeoutMs);
 

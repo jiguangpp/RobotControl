@@ -51,6 +51,8 @@ public slots:
 
     void moveAbsolutePulses(int axis, int pulses);
     void moveRelativePulses(int axis, int pulses);
+    /* 本次相对移动临时使用 pulsesPerSecond 速度（脉冲/s），0 表示用总线配置速度 */
+    void moveRelativePulsesAtSpeed(int axis, int pulses, int pulsesPerSecond);
     void moveAbsoluteMm(int axis, double mm);
     void moveRelativeMm(int axis, double mm);
     void stop(int axis);

@@ -126,6 +126,19 @@ void EcatWorker::moveRelativePulses(int axis, int pulses)
               QStringLiteral("轴%1 相对点位").arg(axis + 1));
 }
 
+void EcatWorker::moveRelativePulsesAtSpeed(int axis, int pulses, int pulsesPerSecond)
+{
+    if (axis < 0 || axis >= kAxisCount) {
+        return;
+    }
+    const std::uint32_t velocity =
+        pulsesPerSecond > 0 ? static_cast<std::uint32_t>(pulsesPerSecond) : 0;
+    beginMove(axis, core_.startMove(axis, pulses, true, velocity),
+              QStringLiteral("轴%1 相对点位（%2 脉冲/秒）")
+                  .arg(axis + 1)
+                  .arg(pulsesPerSecond));
+}
+
 void EcatWorker::moveAbsoluteMm(int axis, double mm)
 {
     if (axis < 0 || axis >= kAxisCount) {

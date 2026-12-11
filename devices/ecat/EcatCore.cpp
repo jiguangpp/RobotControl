@@ -797,11 +797,12 @@ bool EcatCore::faultReset(int axis, int timeoutMs)
 // ---------------------------------------------------------------------------
 // PP 运动
 // ---------------------------------------------------------------------------
-void EcatCore::applyParams(int axis)
+void EcatCore::applyParams(int axis, std::uint32_t velocityOverride)
 {
     /* 0x6081/83/84 默认不在 PDO 里，回退 SDO */
     const AxisConfig& c = cfg_.axis[axis];
-    const std::uint32_t vals[3][2] = {{kObjProfileVel, c.velocity},
+    const std::uint32_t velocity = velocityOverride > 0 ? velocityOverride : c.velocity;
+    const std::uint32_t vals[3][2] = {{kObjProfileVel, velocity},
                                       {kObjProfileAcc, c.accel},
                                       {kObjProfileDec, c.decel}};
     for (int i = 0; i < 3; ++i) {
@@ -824,7 +825,7 @@ bool EcatCore::writeTarget(int axis, std::int32_t pulses)
     return sdoWrite(index, 0, 4, static_cast<std::uint32_t>(pulses));
 }
 
-bool EcatCore::startMove(int axis, std::int32_t pulses, bool relative)
+bool EcatCore::startMove(int axis, std::int32_t pulses, bool relative, std::uint32_t velocity)
 {
     AxisRuntime& a = rt(axis);
     if (!op_ || !a.present || a.step != Step::Idle) {
@@ -834,7 +835,7 @@ bool EcatCore::startMove(int axis, std::int32_t pulses, bool relative)
         return false;
     }
 
-    applyParams(axis);
+    applyParams(axis, velocity);
     if (!writeTarget(axis, pulses)) {
         return false;
     }
