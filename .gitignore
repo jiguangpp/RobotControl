@@ -1,0 +1,11 @@
+# 构建产物
+build/
+*.o
+*.so
+*.a
+compile_commands.json
+
+# IDE / 编辑器本地配置
+*.user
+.Cache/
+.cache/
